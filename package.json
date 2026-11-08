@@ -1,0 +1,10 @@
+{
+  "name": "weread-auto-reader-workspace",
+  "version": "1.1.0",
+  "private": true,
+  "description": "微信读书自动阅读助手：扩展源码与测试",
+  "scripts": {
+    "test": "node --test tests/*.test.cjs",
+    "build:icons": "node tools/build-icons.cjs"
+  }
+}

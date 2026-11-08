@@ -1,0 +1,21 @@
+# Local dependencies and editor files
+node_modules/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Generated packages and local diagnostic output
+*.zip
+*.log
+/preview.png
+/tests/results/
+
+# Browser-session recordings contain machine-specific paths and transient ids
+/tools/browser-*/
+/tools/background-*/
+
+# Local credentials and environment overrides
+.env
+.env.*
+!.env.example

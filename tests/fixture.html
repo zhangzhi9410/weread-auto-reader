@@ -1,0 +1,34 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>自动阅读测试书 · 微信读书结构模拟</title>
+<style>html{scroll-behavior:smooth}body{margin:0;background:#f6f4ed;color:#333;font:18px/2 sans-serif}.readerTopBar{height:72px;background:#fff;position:sticky;top:0;padding:0 30px;z-index:1;display:flex;align-items:center;gap:24px}.readerTopBar_title_chapter{font-size:15px}.readerContent{max-width:780px;margin:auto;padding:35px 45px;background:#fff}.readerChapterContent{min-height:2600px}.renderTargetContainer p{margin:0 0 35px}.readerFooter{padding:60px;text-align:center}.readerFooter_button,.buy{font-size:18px;padding:15px 70px;border:1px solid #bbb;background:#fff;border-radius:8px}#nested{height:700px;overflow-y:auto}.readerCatalog{display:none}.readerChapterContentLoading{height:120px}h1{font-size:28px}</style></head><body>
+<div class="readerTopBar"><b class="readerTopBar_title_link">自动阅读测试书</b><span class="readerTopBar_title_chapter">第一章 · 慢慢阅读</span></div>
+<div id="scroll-root"><main class="readerContent"><div class="readerChapterContent"></div><div class="readerFooter"><button class="readerFooter_button" title="下一章">下一章</button></div></main></div>
+<script>
+const params = new URLSearchParams(location.search);
+window.fixture={chapter:1,clicks:0,purchases:0};
+const chapter=document.querySelector('.readerChapterContent');
+const footer=document.querySelector('.readerFooter');
+function render(){
+ chapter.style.minHeight='2600px';
+ chapter.innerHTML='<div class="renderTargetContainer"><h1>第 '+fixture.chapter+' 章 · 阅读不必着急</h1>'+Array.from({length:24},(_,i)=>'<p>这是用于验证插件的模拟正文 '+(i+1)+'。一屏一屏，慢慢向前，自动阅读助手应该尊重当前的位置，留出足够时间，再进入下一章。</p>').join('')+'</div>';
+}
+render();
+if(params.has('nested'))document.querySelector('#scroll-root').id='nested';
+if(params.has('short')){chapter.style.minHeight='150px';chapter.firstChild.innerHTML='<h1>短章节</h1><p>等待章节末尾。</p>';}
+if(params.has('loading'))chapter.innerHTML='<div class="readerChapterContentLoading">正在加载…</div>';
+if(params.has('locked')){chapter.style.minHeight='150px';chapter.firstChild.innerHTML='<h1>本章需要购买</h1>';footer.innerHTML='<button class="buy">购买本章</button>';footer.firstChild.addEventListener('click',()=>fixture.purchases++);}
+footer.querySelector('.readerFooter_button')?.addEventListener('click',event=>{
+ // Match the live reader: HTMLElement.click() has zero client coordinates.
+ if(!event.clientX || !event.clientY)return;
+ fixture.clicks++;
+ if(params.has('stuck'))return;
+ document.querySelector('.readerTopBar_title_chapter').textContent='第 '+(fixture.chapter+1)+' 章';
+ chapter.innerHTML='<div class="readerChapterContentLoading">正在加载…</div>';
+ chapter.style.minHeight='150px';
+ setTimeout(()=>{
+  fixture.chapter++;render();
+  history.replaceState(null,'','/web/reader/fixture-chapter-'+fixture.chapter+location.search);
+  (document.querySelector('#nested')||document.scrollingElement).scrollTo({top:0,behavior:'instant'});
+  if(fixture.chapter>=3)footer.innerHTML='<p>全书完</p>';
+ },850);
+});
+</script></body></html>

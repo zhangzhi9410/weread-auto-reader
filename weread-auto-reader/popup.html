@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>微信读书 · 自动阅读助手</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header><img src="icons/icon48.png" width="38" height="38" alt=""><div><h1>自动阅读助手</h1><p>微信读书 · WEB READER</p></div><span class="badge">1.1</span></header>
+  <main>
+    <div class="intro">把翻页交给我，<br>把时间留给书。</div>
+    <section class="status-card" aria-live="polite"><div class="status-title"><span id="dot"></span><strong id="state">正在连接阅读页…</strong></div><p id="status">请稍候</p><p id="chapter" hidden></p></section>
+    <button id="toggle" class="primary" disabled>开始自动阅读 <span aria-hidden="true">→</span></button>
+    <div class="tools"><button id="settings" disabled>速度与阅读设置</button><a href="https://weread.qq.com/" target="_blank" rel="noreferrer">打开微信读书 ↗</a></div>
+    <p class="tip" id="tip">默认支持窗口最小化后继续阅读。<br>快捷键 Alt + Shift + R · Esc 暂停</p>
+  </main>
+  <footer>只在微信读书运行 · 设置仅保存在本机</footer>
+  <script src="popup.js"></script>
+</body>
+</html>

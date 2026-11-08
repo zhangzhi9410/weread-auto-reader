@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "微信读书 · 自动阅读助手",
+  "version": "1.1.0",
+  "description": "微信读书自动滚动、定时翻屏、自动下一章，支持浏览器最小化后继续阅读、速度调节和定时停止。",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage", "offscreen", "alarms"],
+  "host_permissions": ["https://weread.qq.com/*"],
+  "background": {"service_worker": "background.js"},
+  "action": {
+    "default_title": "微信读书自动阅读助手",
+    "default_popup": "popup.html",
+    "default_icon": {"16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png"}
+  },
+  "icons": {"16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png"},
+  "content_scripts": [{
+    "matches": ["https://weread.qq.com/*"],
+    "js": ["core.js", "reader.js"],
+    "run_at": "document_idle"
+  }]
+}
