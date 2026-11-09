@@ -6,7 +6,7 @@ const vm=require('node:vm');
 const dir=path.resolve(__dirname,'../weread-auto-reader');
 const manifest=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json'),'utf8'));
 assert.equal(manifest.manifest_version,3);
-assert.equal(manifest.version,'1.1.0');
+assert.equal(manifest.version,'1.1.1');
 assert.equal(manifest.minimum_chrome_version,'116');
 assert.deepEqual(manifest.permissions,['storage','offscreen','alarms']);
 assert.deepEqual(manifest.host_permissions,['https://weread.qq.com/*']);

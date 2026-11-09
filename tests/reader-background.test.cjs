@@ -24,8 +24,8 @@ function deferred() {
   const promise = new Promise((yes, no) => {resolve = yes;reject = no;});
   return {promise, resolve, reject};
 }
-function createReader({saved, backgroundReply} = {}) {
-  let now = 0, uuid = 0, messageListener, queries = 0;
+function createReader({saved, backgroundReply, section = false} = {}) {
+  let now = 0, uuid = 0, messageListener, queries = 0, chapterObserverFn = null, sectionClicks = 0;
   const intervals = [], outgoing = [], writes = [], scrolls = [], warnings = [];
   const local = saved === undefined ? {} : {[STORE]: clone(saved)};
   const storageListeners = [];
@@ -70,6 +70,8 @@ function createReader({saved, backgroundReply} = {}) {
   const canvas = new Element('CANVAS');chapter.querySelector = () => canvas;
   const title = new Element('SPAN');title.textContent = '测试章节';
   const next = new Element('BUTTON');next.textContent = '下一章';next.title = '下一章';next.className = 'readerFooter_button';
+  const page = new Element('BUTTON');page.textContent = '下一页';page.title = '下一页';page.className = 'readerFooter_button';
+  page.addEventListener('click', () => {sectionClicks++;});
   const document = Object.assign(eventTarget(), {
     hidden: false, body, documentElement: root, scrollingElement: root,
     createElement: tag => new Element(tag.toUpperCase()),
@@ -83,7 +85,8 @@ function createReader({saved, backgroundReply} = {}) {
     querySelectorAll(selector) {
       queries++;
       if (selector.includes('button[title="下一章"]')) return [next];
-      if (selector === '.readerFooter button, .readerFooter a, .readerChapterContent button') return [next];
+      if (selector.includes('button[title="下一页"]')) return section ? [page] : [];
+      if (selector === '.readerFooter button, .readerFooter a, .readerChapterContent button') return section ? [next, page] : [next];
       return [];
     }
   });
@@ -114,7 +117,11 @@ function createReader({saved, backgroundReply} = {}) {
     performance: {now: () => now}, crypto: {randomUUID: () => `run-token-${++uuid}`},
     console: {warn: (...args) => warnings.push(args)},
     getComputedStyle: () => ({display: 'block', visibility: 'visible', opacity: '1', overflowY: 'visible'}),
-    MutationObserver: class {observe() {} disconnect() {}},
+    MutationObserver: class {
+      constructor(fn) {chapterObserverFn = fn;}
+      observe() {}
+      disconnect() {}
+    },
     MouseEvent: class {constructor(type, options) {this.type = type;Object.assign(this, options);}},
     setInterval(fn, delay) {intervals.push({fn, delay});return intervals.length;}, clearInterval() {},
     setTimeout, clearTimeout
@@ -132,6 +139,8 @@ function createReader({saved, backgroundReply} = {}) {
     queries: () => queries, now: () => now,
     starts: () => outgoing.filter(message => message.action === 'background-start'),
     stops: () => outgoing.filter(message => message.action === 'background-stop'),
+    sectionClicks: () => sectionClicks,
+    mutate: () => chapterObserverFn?.(),
     token: () => outgoing.filter(message => message.action === 'background-start').at(-1)?.token,
     request, status: () => request('status'), toggle: () => request('toggle'), update: settings => request('update', {settings}),
     pulse: token => request('background-tick', {token: token || outgoing.filter(message => message.action === 'background-start').at(-1)?.token}),
@@ -276,6 +285,19 @@ test('paged mode flips once per due interval across hidden and visible schedulin
   assert.equal(after - before, Math.floor(h.root.clientHeight * 0.82));
   await h.pulse();await h.timer(0);await h.hide(false);await h.pulse();await h.timer(100);
   assert.equal(h.root.scrollTop, after, 'the same due interval must not trigger a second flip after foregrounding');
+});
+
+test('a section boundary clicks 下一页 and continues without stopping or changing chapter', async () => {
+  const h = await startedReader({saved: {settingsVersion: 2, speed: 40, chapterWait: 2}, section: true});
+  h.root.scrollTop = h.root.scrollHeight - h.root.clientHeight;
+  await h.warm(4600);
+  assert.equal(h.sectionClicks(), 1, 'the live 下一页 button must be clicked once');
+  assert.equal((await h.status()).running, true);
+  assert.match((await h.status()).status, /正在翻到下一页/);
+  h.root.scrollTop = 0;h.mutate();
+  await h.warm(2400);
+  assert.equal((await h.status()).running, true);
+  assert.ok(h.root.scrollTop > 0, 'reading resumes at the start of the new section');
 });
 
 test('pagehide stops reading, releases the current token and rejects subsequent background ticks', async () => {

@@ -1,6 +1,6 @@
 {
   "name": "weread-auto-reader-workspace",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "微信读书自动阅读助手：扩展源码与测试",
   "scripts": {

@@ -83,11 +83,11 @@
     }
     return document.scrollingElement || document.documentElement;
   }
-  function nextButton() {
-    const candidates = document.querySelectorAll('.readerFooter button, .readerFooter a, button[title="下一章"], button[aria-label="下一章"], a[rel="next"]');
+  function forwardButton(selectors, labelPattern) {
+    const candidates = document.querySelectorAll(selectors);
     return [...candidates].find(element => {
       const label = compactText(element) || element.getAttribute('aria-label') || element.title || '';
-      if (!/^(下一章|下一章节|下[一1]章\s*[›>→»]?|Next chapter)$/i.test(label)) return false;
+      if (!labelPattern.test(label)) return false;
       if (!visible(element) || element.disabled || element.getAttribute('aria-disabled') === 'true') return false;
       if (/(?:^|[\s_-])disabled(?:$|[\s_-])/i.test(element.className)) return false;
       if (element.tagName === 'A') {
@@ -96,6 +96,16 @@
       }
       return true;
     }) || null;
+  }
+  function nextButton() {
+    return forwardButton('.readerFooter button, .readerFooter a, button[title="下一章"], button[aria-label="下一章"], a[rel="next"]',
+      /^(下一章|下一章节|下[一1]章\s*[›>→»]?|Next chapter)$/i);
+  }
+  function sectionButton() {
+    // WeRead splits long chapters into sections and shows 下一页 in the footer; the
+    // horizontal reader exposes the same action as a render-target pager button.
+    return forwardButton('.readerFooter button, .readerFooter a, button[title="下一页"], button[aria-label="下一页"], .renderTarget_pager_button_right',
+      /^(下一页|下页|Next page)$/i);
   }
   function hasBlocker() {
     const selectors = '[role="dialog"], [aria-modal="true"], .wr_dialog, .wr_dialog_wrap, .wr_dialog_container, .login_dialog, .readerPayDialog, .readerPaywall, .readerChapterContent .wr_btn, .readerCatalog, .reader_font_control_panel';
@@ -124,14 +134,16 @@
     const title = compactText(document.querySelector('.readerTopBar_title_chapter'));
     const selected = document.querySelector('.readerCatalog_list_item_selected .readerCatalog_list_item_title_text');
     const next = nextButton();
+    const section = sectionButton();
     const loading = [...document.querySelectorAll('.readerChapterContentLoading, .readerChapterContent .wr_loading')].some(visible);
     const rendered = chapter?.querySelector('canvas, .renderTargetContainer, .chapterContent, [data-wr-id]');
     return {
-      chapter, scroller, next, chapterKey: `${location.pathname}${location.search}|${title}|${compactText(selected)}`,
+      chapter, scroller, next, section, contentVersion: contentChangedAt,
+      chapterKey: `${location.pathname}${location.search}|${title}|${compactText(selected)}`,
       title: title || compactText(selected) || '当前章节',
       loading: loading || now - contentChangedAt < 650,
       ready: visible(chapter) && Boolean(rendered) && chapter.clientHeight > 8,
-      blocked: hasBlocker(), hasNext: Boolean(next)
+      blocked: hasBlocker(), hasNext: Boolean(next), hasNextSection: Boolean(section)
     };
   }
   function stop(message = '已暂停，保留当前阅读位置') {
@@ -139,6 +151,7 @@
     disconnectBackground();
     status = message;
     engine.pending = null;
+    engine.pagePending = null;
     scrollRemainder = 0;
     stalledAt = null;
     render();
@@ -265,6 +278,17 @@
     shadow.querySelector('#chip-text').textContent = running ? '阅读中 · 展开' : '自动阅读 · 已暂停';
     shadow.querySelector('#expand').title = status;
   }
+  function clickForward(element) {
+    // WeRead's navigation handlers expect non-zero pointer coordinates. This remains
+    // a normal synthetic event; no trusted-event spoofing is used.
+    const rect = element.getBoundingClientRect();
+    element.dispatchEvent(new MouseEvent('click', {
+      bubbles: true, cancelable: true, composed: true, view: window,
+      clientX: Math.max(1, rect.left + rect.width / 2),
+      clientY: Math.max(1, rect.top + rect.height / 2), button: 0, detail: 1
+    }));
+    sampledAt = -Infinity;
+  }
   function tick() {
     const now = performance.now();
     const delta = Math.max(now - lastTick, 0);
@@ -309,20 +333,14 @@
         } else stalledAt = null;
       }
     } else if (result.kind === 'next') {
-      // Recheck the live element and blockers immediately before the only navigation action.
+      // Recheck the live element and blockers immediately before every navigation action.
       const next = nextButton();
       if (hasBlocker() || !next || !visible(next)) stop('下一章入口暂不可用，请检查页面');
-      else {
-        // WeRead's button handler requires non-zero pointer coordinates.
-        // This remains a normal synthetic event; no trusted-event spoofing is used.
-        const rect = next.getBoundingClientRect();
-        next.dispatchEvent(new MouseEvent('click', {
-          bubbles: true, cancelable: true, composed: true, view: window,
-          clientX: Math.max(1, rect.left + rect.width / 2),
-          clientY: Math.max(1, rect.top + rect.height / 2), button: 0, detail: 1
-        }));
-        sampledAt = -Infinity;
-      }
+      else clickForward(next);
+    } else if (result.kind === 'next-page') {
+      const section = sectionButton();
+      if (hasBlocker() || !section || !visible(section)) stop('下一页入口暂不可用，请检查页面');
+      else clickForward(section);
     }
     render();
   }

@@ -16,7 +16,19 @@ if(params.has('nested'))document.querySelector('#scroll-root').id='nested';
 if(params.has('short')){chapter.style.minHeight='150px';chapter.firstChild.innerHTML='<h1>短章节</h1><p>等待章节末尾。</p>';}
 if(params.has('loading'))chapter.innerHTML='<div class="readerChapterContentLoading">正在加载…</div>';
 if(params.has('locked')){chapter.style.minHeight='150px';chapter.firstChild.innerHTML='<h1>本章需要购买</h1>';footer.innerHTML='<button class="buy">购买本章</button>';footer.firstChild.addEventListener('click',()=>fixture.purchases++);}
-footer.querySelector('.readerFooter_button')?.addEventListener('click',event=>{
+if(params.has('section')){
+ fixture.section=1;
+ chapter.style.minHeight='480px';
+ chapter.innerHTML='<div class="renderTargetContainer"><h1>第一节</h1>'+Array.from({length:3},(_,i)=>'<p>第一节的模拟正文 '+(i+1)+'。分节结束时应自动点击下一页。</p>').join('')+'</div>';
+ footer.innerHTML='<button class="readerFooter_button" title="下一页">下一页</button>';
+ footer.firstChild.addEventListener('click',event=>{
+  if(!event.clientX || !event.clientY)return;
+  fixture.section++;
+  chapter.style.minHeight='2600px';
+  chapter.innerHTML='<div class="renderTargetContainer"><h1>第二节</h1>'+Array.from({length:24},(_,i)=>'<p>第二节的模拟正文 '+(i+1)+'。自动阅读应继续滚动。</p>').join('')+'</div>';
+  (document.querySelector('#nested')||document.scrollingElement).scrollTo({top:0,behavior:'instant'});
+ });
+} else footer.querySelector('.readerFooter_button')?.addEventListener('click',event=>{
  // Match the live reader: HTMLElement.click() has zero client coordinates.
  if(!event.clientX || !event.clientY)return;
  fixture.clicks++;

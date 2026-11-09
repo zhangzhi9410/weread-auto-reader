@@ -28,7 +28,7 @@
   }
   function newState(now = 0) {
     return {chapterKey: null, readyAt: now, nextPageAt: now, bottomAt: null,
-      noNextAt: null, pending: null, blockedAt: null, missingAt: null, activeMs: 0};
+      noNextAt: null, pending: null, pagePending: null, blockedAt: null, missingAt: null, activeMs: 0};
   }
   // Times here use an active clock: hidden-tab waiting never consumes a page dwell.
   function advance(state, view, options, now, delta) {
@@ -56,6 +56,25 @@
       state.noNextAt = null;
     }
     state.missingAt = null;
+    if (state.pagePending) {
+      // A section turn keeps the same chapter key, so watch the rendered content instead.
+      // The horizontal pager may also cross a chapter boundary in one click.
+      const turnFinished = view.chapterKey !== state.pagePending.key ||
+        (state.pagePending.version === undefined
+          ? !view.atBottom || !view.hasNextSection
+          : view.contentVersion !== state.pagePending.version);
+      if (turnFinished) {
+        state.pagePending = null;
+        state.readyAt = now;
+        state.nextPageAt = now + options.pageInterval * 1000;
+        state.bottomAt = null;
+        state.noNextAt = null;
+      } else if (now - state.pagePending.at > 15000) {
+        return {kind: 'stop', text: '翻页未完成，已暂停，请手动检查'};
+      } else {
+        return {kind: 'wait', text: '正在翻到下一页…'};
+      }
+    }
     if (state.pending) {
       if (view.chapterKey === state.pending.key) {
         if (now - state.pending.at > 15000) return {kind: 'stop', text: '切章未完成，已暂停，请手动检查'};
@@ -88,7 +107,13 @@
     // A full page interval at the bottom lets the final screen be read before leaving.
     const dwell = Math.max(options.chapterWait, options.mode === 'page' ? options.pageInterval : 0) * 1000;
     const remaining = dwell - (now - state.bottomAt);
-    if (remaining > 0) return {kind: 'wait', text: `章末停留 · ${Math.ceil(remaining / 1000)} 秒`};
+    if (remaining > 0) return {kind: 'wait', text: `${view.hasNextSection ? '分节' : '章末'}停留 · ${Math.ceil(remaining / 1000)} 秒`};
+    // Long chapters are split into sections. WeRead shows 下一页 at the end of a
+    // section and 下一章 only after the final section, so finish the chapter first.
+    if (view.hasNextSection) {
+      state.pagePending = {at: now, version: view.contentVersion, key: view.chapterKey};
+      return {kind: 'next-page', text: '正在翻到下一页…'};
+    }
     if (!options.autoNext) return {kind: 'stop', text: '已到章末，自动切章已关闭'};
     if (!view.hasNext) {
       state.noNextAt ??= now;

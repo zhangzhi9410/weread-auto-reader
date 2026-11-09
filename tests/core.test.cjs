@@ -69,6 +69,27 @@ test('missing next button waits briefly then stops',()=>{
   assert.equal(s.step(3300,{atBottom:true,hasNext:false}).kind,'wait');
   assert.equal(s.step(7300,{atBottom:true,hasNext:false}).kind,'stop');
 });
+test('an in-chapter section turns the page once and resumes in the same chapter',()=>{
+  const s=scenario({chapterWait:2});
+  s.step(0);
+  s.step(1300,{atBottom:true,hasNext:false,hasNextSection:true,contentVersion:1});
+  assert.equal(s.step(3300,{atBottom:true,hasNext:false,hasNextSection:true,contentVersion:1}).kind,'next-page');
+  assert.equal(s.step(3400,{atBottom:true,hasNext:false,hasNextSection:true,contentVersion:1}).kind,'wait');
+  assert.equal(s.step(3500,{atBottom:false,hasNext:false,hasNextSection:false,contentVersion:2}).kind,'wait','new section gets a settling beat');
+  assert.equal(s.step(4800,{atBottom:false,hasNext:false,hasNextSection:false,contentVersion:2}).kind,'scroll');
+  assert.equal(s.state.chapterKey,'a');
+});
+test('a section page that never renders stops instead of clicking repeatedly',()=>{
+  const s=scenario({chapterWait:2});
+  s.step(0);s.step(1300,{atBottom:true,hasNext:false,hasNextSection:true,contentVersion:1});
+  assert.equal(s.step(3300,{atBottom:true,hasNext:false,hasNextSection:true,contentVersion:1}).kind,'next-page');
+  assert.equal(s.step(18301,{atBottom:true,hasNext:false,hasNextSection:true,contentVersion:1}).kind,'stop');
+});
+test('section turns are independent from the auto-next-chapter preference',()=>{
+  const s=scenario({autoNext:false,chapterWait:2});
+  s.step(0);s.step(1300,{atBottom:true,hasNext:false,hasNextSection:true,contentVersion:1});
+  assert.equal(s.step(3300,{atBottom:true,hasNext:false,hasNextSection:true,contentVersion:1}).kind,'next-page');
+});
 test('a hidden tab does not navigate or consume active reading time',()=>{
   const s=scenario({pauseHidden:true});s.step(0);const before=s.state.activeMs;
   assert.equal(s.step(15000,{hidden:true,atBottom:true},15000).kind,'wait');
